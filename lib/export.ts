@@ -16,9 +16,23 @@ export async function exportCanvasPng(opts: {
       backgroundColor: null,
       useCORS: false,
       logging: false,
-      onclone: (_doc, clonedEl) => {
-        // Force export subtree to only use rgb/rgba colors to avoid html2canvas parsing issues
-        // with modern CSS color functions (e.g., oklab/color-mix from Tailwind).
+      onclone: (doc, clonedEl) => {
+        // html2canvas cannot render <textarea> content reliably.
+        // Replace every textarea in the clone with a plain <div> that has the
+        // same inline styles so text renders and wraps exactly as in the preview.
+        clonedEl.querySelectorAll<HTMLTextAreaElement>('textarea').forEach((ta) => {
+          const div = doc.createElement('div')
+          div.textContent = ta.value
+          // Copy all inline styles set by our component
+          div.style.cssText = ta.style.cssText
+          div.style.whiteSpace = 'pre-wrap'
+          div.style.wordBreak = 'break-word'
+          div.style.overflow = 'visible'
+          div.style.width = '100%'
+          ta.parentNode?.replaceChild(div, ta)
+        })
+
+        // Fix modern CSS color functions that html2canvas can't parse (e.g. oklch from Tailwind).
         const el = clonedEl as HTMLElement
         el.querySelectorAll<HTMLElement>('*').forEach((n) => {
           const style = n.style
